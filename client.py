@@ -73,7 +73,10 @@ def main():
                     # initial 3 messages: player 2 cards + dealer upcard
                     for _ in range(3):
                         res, r, su = read_server_msg(tcp)
-                        print(f"Card: {pretty_card(r, su)} (res={res})")
+                        if _ < 2:
+                            print(f"client Card: {pretty_card(r, su)} (res={res})")
+                        else:
+                            print(f"dealer card: {pretty_card(r, su)} (res={res})")
 
                     # decision loop
                     while True:
@@ -89,7 +92,7 @@ def main():
                         # After each decision, server may send 1+ messages until final result
                         while True:
                             res, r, su = read_server_msg(tcp)
-                            print(f"Server: {pretty_card(r, su)} (res={res})")
+                            print(f"client card: {pretty_card(r, su)} (res={res})")
 
                             if res == RES_NOT_OVER:
                                 # if we hit, usually we return to ask again; if we stood, dealer may keep sending
@@ -115,6 +118,9 @@ def main():
 
                 win_rate = wins / played if played else 0.0
                 print(f"\nFinished playing {played} rounds, win rate: {win_rate:.2f}")
+
+                s.close()
+                return
 
         except Exception as e:
             print(f"TCP failed: {e}")

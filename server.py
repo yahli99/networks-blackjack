@@ -49,7 +49,7 @@ def play_one_round(conn):
     deck = new_deck()
 
     player = [deck.pop(), deck.pop()]
-    dealer  = [deck.pop(), deck.pop()]  # dealer[1] is hidden initially
+    dealer = [deck.pop(), deck.pop()]  # dealer[1] is hidden initially
 
     # Send: player 2 cards + dealer upcard (all NOT_OVER)
     send_card(conn, RES_NOT_OVER, player[0])
@@ -62,18 +62,18 @@ def play_one_round(conn):
     # Player turn
     while True:
         if player_sum > 21:
-            # already bust (rare here but safe)
             send_card(conn, RES_LOSS, player[-1])
             return RES_LOSS
 
-        conn.settimeout(None)
+        # Timeout ONLY while waiting for the player's decision
+        conn.settimeout(120)
         try:
             raw = recv_exact(conn, struct.calcsize(PAYLOAD_DECISION_FMT))
             decision = unpack_decision(raw)
         except socket.timeout:
-            decision = "Stand"  # no response in time => treat as Stand
+            decision = "Stand"
         finally:
-            conn.settimeout(None)  # clear timeout for the rest of the round
+            conn.settimeout(None)
 
         if decision == "Hittt":
             c = deck.pop()
@@ -81,7 +81,6 @@ def play_one_round(conn):
             player_sum += card_value(c[0])
 
             if player_sum > 21:
-                # send bust card with LOSS
                 send_card(conn, RES_LOSS, c)
                 return RES_LOSS
             else:
@@ -91,33 +90,49 @@ def play_one_round(conn):
         # Stand
         break
 
-    # Dealer turn: reveal hidden card first
-    send_card(conn, RES_NOT_OVER, dealer[1])
+    # Dealer turn
+    # If dealer already stands (>=17) with the hidden card, send ONLY ONCE with final result
+    if dealer_sum >= 17:
+        final_card = dealer[1]  # reveal hidden card only once, with final res
+    else:
+        # reveal hidden card (NOT_OVER)
+        send_card(conn, RES_NOT_OVER, dealer[1])
 
-    # Dealer hits until sum >= 17
-    while dealer_sum < 17:
-        c = deck.pop()
-        dealer.append(c)
-        dealer_sum += card_value(c[0])
-        send_card(conn, RES_NOT_OVER, c)
+        final_card = None
+        while dealer_sum < 17:
+            c = deck.pop()
+            dealer.append(c)
+            dealer_sum += card_value(c[0])
 
-        if dealer_sum > 21:
-            send_card(conn, RES_WIN, c)
-            return RES_WIN
+            if dealer_sum > 21:
+                # bust card sent ONCE with final WIN
+                send_card(conn, RES_WIN, c)
+                return RES_WIN
 
-    # Compare totals
-    last_card = dealer[-1]  # send result with last revealed card
-    if dealer_sum > 21:
-        send_card(conn, RES_WIN, last_card)
-        return RES_WIN
+            if dealer_sum < 17:
+                # intermediate dealer cards
+                send_card(conn, RES_NOT_OVER, c)
+            else:
+                # this is the LAST dealer card -> send it only once with final result
+                final_card = c
+                break
+
+        if final_card is None:
+            # should not really happen, but safe fallback
+            final_card = dealer[-1]
+
+    # Compare totals (dealer_sum <= 21 here)
     if player_sum > dealer_sum:
-        send_card(conn, RES_WIN, last_card)
+        send_card(conn, RES_WIN, final_card)
         return RES_WIN
     if dealer_sum > player_sum:
-        send_card(conn, RES_LOSS, last_card)
+        send_card(conn, RES_LOSS, final_card)
         return RES_LOSS
-    send_card(conn, RES_TIE, last_card)
+
+    send_card(conn, RES_TIE, final_card)
     return RES_TIE
+
+
 
 
 def handle_client(conn: socket.socket, addr):

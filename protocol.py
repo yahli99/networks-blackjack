@@ -3,22 +3,22 @@ import struct
 
 MAGIC_COOKIE = 0xabcddcba
 
-TYPE_OFFER   = 0x2
+TYPE_OFFER = 0x2
 TYPE_REQUEST = 0x3
 TYPE_PAYLOAD = 0x4
 
 RES_NOT_OVER = 0x0
-RES_TIE      = 0x1
-RES_LOSS     = 0x2
-RES_WIN      = 0x3
+RES_TIE = 0x1
+RES_LOSS = 0x2
+RES_WIN = 0x3
 
 UDP_LISTEN_PORT = 13122
 
-OFFER_FMT   = "!IBH32s"
+OFFER_FMT = "!IBH32s"
 REQUEST_FMT = "!IBB32s"
 
-PAYLOAD_DECISION_FMT = "!IB5s"    # cookie, type, "Hittt"/"Stand"
-PAYLOAD_SERVER_FMT   = "!IBBHB"   # cookie, type, result, rank(u16), suit(u8)
+PAYLOAD_DECISION_FMT = "!IB5s"    # cookie, type, "Hit"/"Stand"
+PAYLOAD_SERVER_FMT = "!IBBHB"   # cookie, type, result, rank(u16), suit(u8)
 
 SUITS = ["H", "D", "C", "S"]  # 0-3 (HDCS)
 
